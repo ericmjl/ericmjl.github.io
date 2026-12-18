@@ -1,0 +1,996 @@
+<!doctype html>
+
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8">
+    <script>document.documentElement.classList.add('js');</script>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.webp">
+    <style media="screen">
+        body {
+            padding-top: 70px;
+            padding-bottom: 70px;
+        }
+
+        /* Dark mode styles */
+        body.dark-mode {
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+
+        body.dark-mode .terminal {
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+
+        body.dark-mode a {
+            color: #66b3ff;
+        }
+
+        body.dark-mode .terminal-menu {
+            background-color: #1a1a1a;
+        }
+
+        body.dark-mode .terminal-menu li a {
+            color: #ffffff;
+        }
+
+        body.dark-mode .terminal-menu li a:hover {
+            background-color: #333333;
+        }
+
+        /* Theme toggle button styles */
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+        }
+
+        body.dark-mode .theme-toggle {
+            background-color: #333;
+            color: #fff;
+            border-color: #666;
+        }
+
+        .container {
+            position: relative;
+        }
+    </style>
+    
+<!-- Syntax Highlighter. Use pygments. -->
+<link rel="stylesheet" href="../../../../../static/pygments.css">
+
+
+    
+
+<meta property="og:title" content="So how exactly are LLMs trained?">
+<meta property='og:url' content='http://ericmjl.github.io/blog//blog/so-how-exactly-are-llms-trained' />
+
+
+
+    <!-- Google Analytics 4 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-51WHZQ1VQ8"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-51WHZQ1VQ8');
+    </script>
+
+    <!-- PostHog Analytics -->
+    <script>
+        !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init Xr es pi Zr rs Kr Qr capture Ni calculateEventProperties os register register_once register_for_session unregister unregister_for_session ds getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty us ns createPersonProfile hs Vr vs opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing ss debug O ls getPageViewId captureTraceFeedback captureTraceMetric qr".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+        posthog.init('phc_907JjTIpyrrIxT5wKiahneMoCl6rMc2XNfaYXrGZ3Fe', {
+            api_host: 'https://us.i.posthog.com',
+            defaults: '2025-11-30',
+            person_profiles: 'identified_only',
+        })
+    </script>
+
+    <link rel="stylesheet" href="https://unpkg.com/terminal.css@0.7.2/dist/terminal.min.css" />
+    <link rel="stylesheet" href="/static/css/custom.css" />
+    <!-- Mathjax -->
+    <!-- <script type="text/javascript" async
+        src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML">
+        </script>
+
+    <script type="text/x-mathjax-config">
+        MathJax.Hub.Config({tex2jax: {inlineMath: [['$','$'], ['\\(','\\)']]}});
+    </script> -->
+
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script type="text/javascript" id="MathJax-script" async
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js">
+        </script>
+
+    <!-- Mermaid.js -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'neutral',
+            securityLevel: 'loose'
+        });
+    </script>
+    <style>
+        .mermaid {
+            background-color: white;
+            padding: 1em;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+    </style>
+
+</head>
+
+
+
+<title>So how exactly are LLMs trained? - Eric J. Ma's Personal Site</title>
+
+<body>
+    <div class="container">
+        <h1 class="logo">
+            <a href="/">
+                Eric J Ma's Website
+            </a>
+        </h1>
+        <!-- Top Navigation (local links) -->
+
+        <div class="terminal-nav nav-header">
+            <div class="nav-bar">
+                <button type="button" class="nav-toggle" aria-expanded="false"
+                        aria-controls="nav-menu-header" aria-label="Toggle site menu">
+                    <span class="command-prompt" aria-hidden="true">$</span>
+                    <span class="nav-toggle-label">menu</span>
+                    <span class="command-caret" aria-hidden="true"></span>
+                </button>
+                <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+            </div>
+            <nav class="terminal-menu">
+                <div class="menu-collapse" id="nav-menu-header">
+                    <ul>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/" rel="">Home</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a class="terminal-prompt" href="/blog" rel="">Blog</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/books" rel="">Books</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/open-source" rel="">Open Source</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/projects" rel="">Projects</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/talks" rel="">Talks</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/teaching" rel="">Teaching</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/user-manual" rel="">User Manual</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <!-- Set blinking cursor correctly on navigation -->
+                            
+                            
+                            
+                            
+                            
+                            <a href="/bio" rel="">Bio</a>
+                            
+                        </li>
+                        
+                        <li class="menu-item">
+                            <a href="#" id="search-button" title="Search (Ctrl+K)">Search</a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Body -->
+        <div id="body">
+            
+
+
+<div class="terminal-card">
+  <header id="post_title" name="post_title">
+<!-- Set title style -->
+<span name="title" id="title">So how exactly are LLMs trained?</span>
+</header>
+  <div class="card-body">
+    
+<!-- Append author -->
+<small>
+  <p>
+    written by
+    
+    <a class="author" href="https://twitter.com/ericmjl">Eric J. Ma</a>
+    
+    on
+    <span id="pub_date" name="pub_date">2026-12-15</span>
+
+    
+    | tags:
+    <!-- Append tags after author -->
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/llm/">
+        llm
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/training/">
+        training
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/language models/">
+        language models
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/rlhf/">
+        rlhf
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/prompting/">
+        prompting
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/biotech/">
+        biotech
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/pre-training/">
+        pre-training
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/fine-tuning/">
+        fine-tuning
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/machine learning/">
+        machine learning
+      </a>
+    </span>
+    <span class="boxed" id="tags" name="tags">
+      <a class="tags" href="../../../../tag/jagged frontier/">
+        jagged frontier
+      </a>
+    </span>
+    
+  </p>
+  
+</small>
+
+    <hr>
+
+    
+    
+    <img src="logo.webp" class="banner-image" >
+    
+
+    <!-- NOTE: I am keeping this here just for preview purposes.
+     We must rely on the webp logo for the blog post.
+     Pre-commit hooks will ensure that the png logo is converted to webp.-->
+    
+
+    
+    <div class="blog-summary">
+      <i><p>In this post, I recount what I learned from Chris Hayduk of OpenAI about how large language models are trained, from pre-training on internet text through mid-training, supervised fine-tuning, RLHF, and reinforcement learning with verifiable rewards. For each stage, I share what it explains about model behaviour and which problems prompting can fix versus which are baked into the weights. I also use the stages to explore why the AI capability frontier is so jagged. If two tasks look equally hard to you but the model aces one and fumbles the other, could the training recipe explain why?</p>
+</i>
+    </div>
+    
+
+    <span id="post_body" name="post_body">
+      <p>In November, I had a chance to learn more deeply about the method by which large language models (LLMs) are trained. <a href="https://github.com/ChrisHayduk">Chris Hayduk</a> from <a href="https://openai.com">OpenAI</a> walked a group of us through the whole process, from predicting the next word of internet text to the last tweaks before a model ships. This post is my recollection of what I learned from him. I wanted to share it, because knowing how these models are trained helps explain a lot of how they behave.</p>
+<p>If you're a data scientist or computational scientist in biotech or pharma, you probably use these models every day without ever having trained one. Training happens in a sequence of stages, which I'll go through one at a time. Each one ends with what I think it means for you: what it explains about how the model behaves, and which problems a better prompt or better context can fix versus which ones are baked into the weights.</p>
+<p>Knowing the stages also helps explain the way models can be brilliant at one task and oddly bad at a neighbouring one that looks just as hard. <a href="https://www.linkedin.com/in/emollick">Ethan Mollick</a> calls this the <a href="https://www.oneusefulthing.org/p/centaurs-and-cyborgs-on-the-jagged">jagged frontier</a>; he and his co-authors studied in a <a href="https://www.hbs.edu">Harvard Business School</a> <a href="https://www.hbs.edu/faculty/Pages/item.aspx?num=64700">working paper</a>. I'll walk through the training stages first and come back to the jaggedness at the end, followed by some practical advice.</p>
+<h2 id="the-three-stages">The three stages</h2><p>Training follows three broad stages:</p>
+<ol>
+<li>pre-training,</li>
+<li>mid-training, and</li>
+<li>post-training.</li>
+</ol>
+<p>Post-training then has three methods of its own:</p>
+<ul>
+<li><a href="https://arxiv.org/abs/2203.02155">supervised fine-tuning</a> (SFT),</li>
+<li><a href="https://arxiv.org/abs/1706.03741">reinforcement learning from human feedback</a> (RLHF), and</li>
+<li><a href="https://arxiv.org/abs/2411.15124">reinforcement learning from verifiable rewards</a> (RLVR).</li>
+</ul>
+<p>Before going through them, it helps to know what "training" changes. A language model is a very large collection of numbers called weights, and in every stage, at every step, all of the weights get updated. To decide how the update happens, we take a derivative of the error (or the score) with respect to the weights. For each weight, the derivative tells us how much the error would change if we nudged that weight a little in one direction, holding all the others fixed. Doing that for every weight tells us which way to move each one so that the error goes down (or the score goes up). The stages differ in what data the model sees and in what counts as a good output, but the act of updating weights remains the same.</p>
+<h2 id="pre-training">Pre-training</h2><p>In <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">pre-training</a>, the model reads a huge amount of internet and book data and learns to predict the next token, which is roughly the next piece of a word. We hide what comes next, the model guesses, and the weights move so that the right guess becomes more likely. The estimated the size of this data is about tens to hundreds of trillions of tokens.</p>
+<p>The widget below shows a toy version of how that guess works. Move the <a href="https://huggingface.co/blog/how-to-generate">temperature</a> slider to see how it spreads the probabilities out, which is one reason why the same prompt can get different answers.</p>
+<div class="marimo-islands-host marimo-islands-part">
+<p class="marimo-islands-status">Loading the interactive widget. It runs Python in your browser, so the first one can take a little while...</p>
+<script>
+(function () {
+  var script = document.currentScript;
+  var host = script && script.closest(".marimo-islands-host");
+  if (!host) return;
+  function rendered() {
+    // The islands runtime swaps each stub's <marimo-cell-output> for a
+    // rendered ".output" block once Pyodide has run the cell.
+    var outputs = host.querySelectorAll("marimo-island .output");
+    for (var i = 0; i < outputs.length; i++) {
+      if (outputs[i].children.length > 0) return true;
+    }
+    return false;
+  }
+  function settle() {
+    if (!rendered()) return;
+    var status = host.querySelector(".marimo-islands-status");
+    if (status) status.remove();
+    clearInterval(timer);
+  }
+  var timer = setInterval(settle, 300);
+  settle();
+})();
+</script>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="MJUe"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>temperature%20%3D%20mo.ui.slider(%0A%20%20%20%20start%3D0.1%2C%0A%20%20%20%20stop%3D2.0%2C%0A%20%20%20%20step%3D0.1%2C%0A%20%20%20%20value%3D1.0%2C%0A%20%20%20%20label%3D%22Temperature%22%2C%0A%20%20%20%20show_value%3DTrue%2C%0A)%0Aresample%20%3D%20mo.ui.button(label%3D%22Sample%20ten%20more%20tokens%22%2C%20value%3D0%2C%20on_click%3Dlambda%20count%3A%20count%20%2B%201)%0Amo.hstack(%5Btemperature%2C%20resample%5D%2C%20justify%3D%22start%22%2C%20gap%3D2%2C%20wrap%3DTrue)</marimo-cell-code>
+</marimo-island>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="vblA"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>def%20next_token_probabilities(logits%2C%20temp)%3A%0A%20%20%20%20%22%22%22Turn%20made-up%20scores%20into%20probabilities%20at%20a%20given%20temperature.%22%22%22%0A%20%20%20%20scaled%20%3D%20np.asarray(logits)%20%2F%20temp%0A%20%20%20%20weights%20%3D%20np.exp(scaled%20-%20scaled.max())%0A%20%20%20%20return%20weights%20%2F%20weights.sum()%0A%0Adef%20sample_tokens(tokens%2C%20probs%2C%20count%2C%20seed)%3A%0A%20%20%20%20%22%22%22Draw%20tokens%20at%20random%2C%20in%20proportion%20to%20their%20probabilities.%22%22%22%0A%20%20%20%20generator%20%3D%20np.random.default_rng(seed)%0A%20%20%20%20return%20list(generator.choice(tokens%2C%20size%3Dcount%2C%20p%3Dprobs))%0A%0Acandidate_tokens%20%3D%20%5B%22mat%22%2C%20%22floor%22%2C%20%22sofa%22%2C%20%22rug%22%2C%20%22roof%22%2C%20%22keyboard%22%2C%20%22moon%22%5D%0Acandidate_scores%20%3D%20%5B3.0%2C%202.2%2C%201.8%2C%201.5%2C%200.6%2C%200.2%2C%20-1.5%5D%0Atoken_probs%20%3D%20next_token_probabilities(candidate_scores%2C%20temperature.value)%0Asampled%20%3D%20sample_tokens(candidate_tokens%2C%20token_probs%2C%2010%2C%202026%20%2B%20resample.value)%0A%0Atoken_figure%20%3D%20go.Figure(%0A%20%20%20%20go.Bar(%0A%20%20%20%20%20%20%20%20x%3Dcandidate_tokens%2C%0A%20%20%20%20%20%20%20%20y%3Dtoken_probs%2C%0A%20%20%20%20%20%20%20%20marker_color%3D%22%234c78a8%22%2C%0A%20%20%20%20%20%20%20%20hovertemplate%3D%22%25%7Bx%7D%3A%20%25%7By%3A.1%25%7D%3Cextra%3E%3C%2Fextra%3E%22%2C%0A%20%20%20%20)%0A)%0Atoken_figure.update_layout(%0A%20%20%20%20title%3D'Next%20token%20after%20%22The%20cat%20sat%20on%20the%22'%2C%0A%20%20%20%20yaxis_title%3D%22Probability%22%2C%0A%20%20%20%20yaxis_tickformat%3D%22.0%25%22%2C%0A%20%20%20%20yaxis_range%3D%5B0%2C%201%5D%2C%0A%20%20%20%20height%3D320%2C%0A%20%20%20%20margin%3Ddict(l%3D50%2C%20r%3D20%2C%20t%3D50%2C%20b%3D40)%2C%0A)%0Amo.vstack(%0A%20%20%20%20%5B%0A%20%20%20%20%20%20%20%20token_figure%2C%0A%20%20%20%20%20%20%20%20mo.md(%22**Ten%20sampled%20tokens%3A**%20%22%20%2B%20%22%2C%20%22.join(sampled))%2C%0A%20%20%20%20%20%20%20%20mo.md(%0A%20%20%20%20%20%20%20%20%20%20%20%20%22*Illustrative%20only%3A%20the%20scores%20are%20made%20up%2C%20and%20a%20real%20model%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22chooses%20among%20tens%20of%20thousands%20of%20tokens.*%22%0A%20%20%20%20%20%20%20%20)%2C%0A%20%20%20%20%5D%0A)</marimo-cell-code>
+</marimo-island>
+</div>
+<p>Every new model architecture gets pre-trained from scratch. A new architecture can't reuse the old weights, so the new model has to read all the books again. What can carry forward is any text that earlier models produced, because those outputs can go into the next model's training data.</p>
+<p>The frontier labs nowadays work with a mostly similar pool of pre-training data, reflecting an exhaustion of internet text available to be used. Early generations each got a much bigger dataset than the last, first books and then a scrape of the internet, but today the data grows slowly from year to year. As such, much research goes into architectures that learn more from the same data. There are two ways to fit more knowledge into a model:</p>
+<ul>
+<li>make it bigger so that it can store more in its weights, or</li>
+<li>make it better at storing knowledge at the same size.</li>
+</ul>
+<p>I asked how researchers can tell early on that a new architecture is worth pursuing. The answer was lower <a href="https://en.wikipedia.org/wiki/Perplexity">perplexity</a> on held-out validation data (perplexity measures how surprised the model is by text it hasn't seen), and the improvement has to hold across many scales. If the gap between the new architecture and the old one shrinks as the model and data grow, the change probably only helps at small scale. Serving cost matters too, because different architectures cost very different amounts to run. Researchers try an idea on a small model with a small slice of the data, scale it up if it still looks good, and go back to the drawing board when it fails (which happens often, as is research).</p>
+<p>The widget below shows this leading indicator on the classic scaling-law plot from <a href="https://arxiv.org/abs/2001.08361">Kaplan et al. (2020)</a>.</p>
+<div class="marimo-islands-host marimo-islands-part">
+<p class="marimo-islands-status">Loading the interactive widget. It runs Python in your browser, so the first one can take a little while...</p>
+<script>
+(function () {
+  var script = document.currentScript;
+  var host = script && script.closest(".marimo-islands-host");
+  if (!host) return;
+  function rendered() {
+    // The islands runtime swaps each stub's <marimo-cell-output> for a
+    // rendered ".output" block once Pyodide has run the cell.
+    var outputs = host.querySelectorAll("marimo-island .output");
+    for (var i = 0; i < outputs.length; i++) {
+      if (outputs[i].children.length > 0) return true;
+    }
+    return false;
+  }
+  function settle() {
+    if (!rendered()) return;
+    var status = host.querySelector(".marimo-islands-status");
+    if (status) status.remove();
+    clearInterval(timer);
+  }
+  var timer = setInterval(settle, 300);
+  settle();
+})();
+</script>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="RGSE"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>scaling_scenario%20%3D%20mo.ui.radio(%0A%20%20%20%20options%3D%5B%22Gap%20holds%20across%20scales%22%2C%20%22Gap%20shrinks%20as%20scale%20grows%22%5D%2C%0A%20%20%20%20value%3D%22Gap%20holds%20across%20scales%22%2C%0A%20%20%20%20label%3D%22What%20the%20new%20architecture%20does%3A%22%2C%0A%20%20%20%20inline%3DTrue%2C%0A)%0Alargest_scale%20%3D%20mo.ui.slider(%0A%20%20%20%20start%3D9.0%2C%0A%20%20%20%20stop%3D13.0%2C%0A%20%20%20%20step%3D0.5%2C%0A%20%20%20%20value%3D11.0%2C%0A%20%20%20%20label%3D%22Largest%20training%20set%20shown%20(log10%20tokens)%22%2C%0A%20%20%20%20show_value%3DTrue%2C%0A)%0Amo.vstack(%5Bscaling_scenario%2C%20largest_scale%5D)</marimo-cell-code>
+</marimo-island>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="Kclp"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>def%20baseline_loss(tokens)%3A%0A%20%20%20%20%22%22%22Made-up%20power%20law%20for%20the%20old%20architecture%3A%20loss%20%3D%20E%20%2B%20A%20%2F%20D%5Ealpha.%22%22%22%0A%20%20%20%20return%201.5%20%2B%2040.0%20%2F%20tokens**0.12%0A%0Adef%20new_architecture_loss(tokens%2C%20scenario)%3A%0A%20%20%20%20%22%22%22Made-up%20power%20law%20for%20the%20new%20architecture%2C%20depending%20on%20the%20scenario.%22%22%22%0A%20%20%20%20if%20scenario%20%3D%3D%20%22Gap%20holds%20across%20scales%22%3A%0A%20%20%20%20%20%20%20%20return%201.38%20%2B%2034.0%20%2F%20tokens**0.12%0A%20%20%20%20return%20baseline_loss(tokens)%20-%200.35%20*%20(1e8%20%2F%20tokens)%20**%200.1%0A%0Asmallest_tokens%20%3D%201e7%0Alargest_tokens%20%3D%2010%20**%20largest_scale.value%0Ascaling_tokens%20%3D%20np.logspace(7%2C%20largest_scale.value%2C%20300)%0Abaseline_ppl%20%3D%20np.exp(baseline_loss(scaling_tokens))%0Anew_ppl%20%3D%20np.exp(new_architecture_loss(scaling_tokens%2C%20scaling_scenario.value))%0A%0Ascaling_figure%20%3D%20go.Figure()%0Ascaling_figure.add_trace(%0A%20%20%20%20go.Scatter(%0A%20%20%20%20%20%20%20%20x%3Dscaling_tokens%2C%0A%20%20%20%20%20%20%20%20y%3Dbaseline_ppl%2C%0A%20%20%20%20%20%20%20%20mode%3D%22lines%22%2C%0A%20%20%20%20%20%20%20%20name%3D%22Baseline%20architecture%22%2C%0A%20%20%20%20%20%20%20%20line%3Ddict(color%3D%22%234c78a8%22%2C%20width%3D3)%2C%0A%20%20%20%20%20%20%20%20hovertemplate%3D%22%25%7Bx%3A.2g%7D%20tokens%3A%20perplexity%20%25%7By%3A.1f%7D%3Cextra%3E%3C%2Fextra%3E%22%2C%0A%20%20%20%20)%0A)%0Ascaling_figure.add_trace(%0A%20%20%20%20go.Scatter(%0A%20%20%20%20%20%20%20%20x%3Dscaling_tokens%2C%0A%20%20%20%20%20%20%20%20y%3Dnew_ppl%2C%0A%20%20%20%20%20%20%20%20mode%3D%22lines%22%2C%0A%20%20%20%20%20%20%20%20name%3D%22New%20architecture%22%2C%0A%20%20%20%20%20%20%20%20line%3Ddict(color%3D%22%23e45756%22%2C%20width%3D3)%2C%0A%20%20%20%20%20%20%20%20hovertemplate%3D%22%25%7Bx%3A.2g%7D%20tokens%3A%20perplexity%20%25%7By%3A.1f%7D%3Cextra%3E%3C%2Fextra%3E%22%2C%0A%20%20%20%20)%0A)%0Afor%20guide%20in%20%5B1e8%2C%201e9%2C%201e10%2C%201e11%2C%201e12%5D%3A%0A%20%20%20%20if%20not%20smallest_tokens%20*%201.5%20%3C%3D%20guide%20%3C%3D%20largest_tokens%20%2F%201.5%3A%0A%20%20%20%20%20%20%20%20continue%0A%20%20%20%20top%20%3D%20float(np.exp(baseline_loss(guide)))%0A%20%20%20%20bottom%20%3D%20float(np.exp(new_architecture_loss(guide%2C%20scaling_scenario.value)))%0A%20%20%20%20scaling_figure.add_trace(%0A%20%20%20%20%20%20%20%20go.Scatter(%0A%20%20%20%20%20%20%20%20%20%20%20%20x%3D%5Bguide%2C%20guide%5D%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20y%3D%5Bbottom%2C%20top%5D%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20mode%3D%22lines%22%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20line%3Ddict(color%3D%22%23555555%22%2C%20width%3D1.5%2C%20dash%3D%22dot%22)%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20showlegend%3DFalse%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20hoverinfo%3D%22skip%22%2C%0A%20%20%20%20%20%20%20%20)%0A%20%20%20%20)%0A%20%20%20%20scaling_figure.add_annotation(%0A%20%20%20%20%20%20%20%20x%3Dnp.log10(guide)%2C%0A%20%20%20%20%20%20%20%20y%3Dnp.log10(np.sqrt(top%20*%20bottom))%2C%0A%20%20%20%20%20%20%20%20text%3Df%22%E2%88%92%7B(top%20-%20bottom)%20%2F%20top%3A.0%25%7D%22%2C%0A%20%20%20%20%20%20%20%20showarrow%3DFalse%2C%0A%20%20%20%20%20%20%20%20xanchor%3D%22left%22%2C%0A%20%20%20%20%20%20%20%20xshift%3D4%2C%0A%20%20%20%20%20%20%20%20font%3Ddict(size%3D11%2C%20color%3D%22%23333333%22)%2C%0A%20%20%20%20%20%20%20%20bgcolor%3D%22rgba(255%2C255%2C255%2C0.75)%22%2C%0A%20%20%20%20)%0Ascaling_figure.add_annotation(%0A%20%20%20%20x%3D0.98%2C%0A%20%20%20%20y%3D0.98%2C%0A%20%20%20%20xref%3D%22paper%22%2C%0A%20%20%20%20yref%3D%22paper%22%2C%0A%20%20%20%20text%3D%22Dotted%20lines%20compare%20the%20two%3Cbr%3Ecurves%20at%20the%20same%20training%20set%20size%22%2C%0A%20%20%20%20showarrow%3DFalse%2C%0A%20%20%20%20align%3D%22right%22%2C%0A%20%20%20%20xanchor%3D%22right%22%2C%0A%20%20%20%20yanchor%3D%22top%22%2C%0A%20%20%20%20font%3Ddict(size%3D11%2C%20color%3D%22%23555555%22)%2C%0A)%0Ascaling_figure.update_layout(%0A%20%20%20%20title%3D%22Made-up%20scaling%20laws%22%2C%0A%20%20%20%20xaxis%3Ddict(%0A%20%20%20%20%20%20%20%20title%3D%22Training%20tokens%20(training%20set%20size)%22%2C%0A%20%20%20%20%20%20%20%20type%3D%22log%22%2C%0A%20%20%20%20%20%20%20%20range%3D%5B7%2C%20largest_scale.value%5D%2C%0A%20%20%20%20)%2C%0A%20%20%20%20yaxis%3Ddict(title%3D%22Validation%20perplexity%20(held-out%20data)%22%2C%20type%3D%22log%22)%2C%0A%20%20%20%20height%3D420%2C%0A%20%20%20%20legend%3Ddict(orientation%3D%22h%22%2C%20y%3D-0.25)%2C%0A%20%20%20%20margin%3Ddict(l%3D60%2C%20r%3D20%2C%20t%3D50%2C%20b%3D40)%2C%0A)%0Aif%20scaling_scenario.value%20%3D%3D%20%22Gap%20holds%20across%20scales%22%3A%0A%20%20%20%20scaling_note%20%3D%20(%0A%20%20%20%20%20%20%20%20%22The%20new%20curve%20sits%20lower%20at%20every%20training%20set%20size%20shown%2C%20%22%0A%20%20%20%20%20%20%20%20%22so%20the%20gain%20holds%20as%20the%20models%20and%20data%20grow.%22%0A%20%20%20%20)%0Aelse%3A%0A%20%20%20%20scaling_note%20%3D%20(%0A%20%20%20%20%20%20%20%20%22The%20new%20curve%20starts%20lower%2C%20but%20the%20gap%20shrinks%20as%20the%20training%20set%20grows%2C%20%22%0A%20%20%20%20%20%20%20%20%22so%20the%20gain%20probably%20only%20helps%20at%20small%20scale.%22%0A%20%20%20%20)%0Amo.vstack(%0A%20%20%20%20%5B%0A%20%20%20%20%20%20%20%20scaling_figure%2C%0A%20%20%20%20%20%20%20%20mo.md(scaling_note)%2C%0A%20%20%20%20%20%20%20%20mo.md(%0A%20%20%20%20%20%20%20%20%20%20%20%20%22*Illustrative%20only%3A%20made-up%20curves%2C%20drawn%20from%20a%20power%20law%20of%20the%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22form%20loss%20%3D%20E%20%2B%20A%20%2F%20D%5Ealpha%2C%20with%20perplexity%20%3D%20exp(loss).%20They%20are%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22not%20measured%20results.*%22%0A%20%20%20%20%20%20%20%20)%2C%0A%20%20%20%20%5D%0A)</marimo-cell-code>
+</marimo-island>
+</div>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>Most of what a model knows gets stored in its weights during pre-training. If your question depends on knowledge that was thin in internet and book text, such as the details of your own assay or an unpublished result, no amount of rewording will put that knowledge into the weights. Perhaps the best you can do is put it into the context yourself, by pasting in the protocol, the paper, or the data that the model needs.</p>
+<h2 id="mid-training">Mid-training</h2><p>Mid-training keeps the same model and the same next-token prediction for roughly the last couple of per cent of training, but on a smaller set of much higher-quality data, such as good scientific papers. Like internet text, this data does not need labels; it only has to exist, the way a book exists, so that the model can predict its way through it. Open model reports, such as <a href="https://arxiv.org/abs/2501.00656">OLMo 2</a>, describe this stage too.</p>
+<p>Mid-training is also where a lab can add a new kind of data. Sometimes a model can't do a task at all, and as the section on verifiable rewards explains, that leaves later training nothing to work with. In that case, one fix is to put more of the relevant data, such as protein, DNA, or RNA sequences, into mid-training for the next model run.</p>
+<p>Getting data into mid-training is hard, though. Typically, a fixed amount of compute goes into this stage (my take is that it's driven by economics), so every new dataset dilutes the compute spent on everything else, and the result goes into the model that everybody uses. Researchers may need a strong case that new data is worth including and that it doesn't hurt other capabilities.</p>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>Mid-training is where a lab decides how much of the specialised data that we work with, like biological sequences, a general model gets to see. If a general model performs at chance on a sequence task, my hunch is that the gap comes from what it saw in training, and that a cleverer prompt won't close it. Only the lab can add that data, so perhaps the right move is to look for a model that someone else has already trained on that kind of data, such as a model built for protein, DNA, or RNA sequences, and to try the next general release on the same task before spending more time on prompts.</p>
+<h2 id="post-training-with-supervised-fine-tuning">Post-training with supervised fine-tuning</h2><p>After mid-training, the model is very good at continuing text, but it doesn't yet behave like an assistant. Supervised fine-tuning changes that. It's still next-token prediction, but on chat threads and instruction data: we tell the model to do a task, and it has to predict the output of that task. This is how the model learns that when you ask a question, it should answer it, instead of continuing with a list of more questions, as plain text continuation might.</p>
+<p>SFT data now goes beyond instructions. It can also include reasoning traces from larger models, so that a smaller model learns how a bigger one works through a problem, including when the bigger model decided to call a tool. Safety training starts here too. If someone asks how to make a bioweapon, the answer that the model learns to predict is a refusal.</p>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>The model answers your question instead of continuing your text because of SFT. Because SFT trained the model to follow instructions, problems with format and structure are the ones that a clearer prompt is most likely to fix: ask for a table, a particular file layout, or a specific set of sections, and the model has been trained to comply. Its refusals come from SFT and RLHF together, with a separate classifier as a backstop. I'd guess that rewording a request rarely changes a refusal for long, because the refusal is trained into the weights and backed by a second system that reads the conversation.</p>
+<h2 id="post-training-with-human-feedback">Post-training with human feedback</h2><p>A model that knows how to act as an assistant can still be mercurial to work with. It might be unhelpful or rude, or it might curse at you. RLHF is the stage that shapes its personality.</p>
+<p>The original recipe was to give the model a question, have it write many answers, and have people pick the ones they preferred, and those votes trained the model. Votes are slow to collect, so the next step was to train a separate model that predicts how people would vote. The main model writes a response, the predictor estimates whether people would like it, and that estimate trains the main model automatically and at scale. For a while, gig workers in many countries did the rating. Chris wasn't sure whether that's still true, and guessed that many of the people rating responses today are chatbot users who get shown two answers and asked which one they like better.</p>
+<p>People's taste shapes the earlier stages too, because people choose what data goes in. Chris pointed out that RLHF is the first stage where that taste becomes the explicit target: we change the weights so that the model writes messages that people are likely to give a thumbs up. Safety shows up here as well, since the model gets penalised for racist or offensive responses. On top of what's trained into the weights, there's a second safeguard, a separate classifier that reads the conversation as it happens and can cut the model off.</p>
+<p>To make the stages so far more concrete, the widget below shows one prompt and the kind of reply that you might get after each stage.</p>
+<div class="marimo-islands-host marimo-islands-part">
+<p class="marimo-islands-status">Loading the interactive widget. It runs Python in your browser, so the first one can take a little while...</p>
+<script>
+(function () {
+  var script = document.currentScript;
+  var host = script && script.closest(".marimo-islands-host");
+  if (!host) return;
+  function rendered() {
+    // The islands runtime swaps each stub's <marimo-cell-output> for a
+    // rendered ".output" block once Pyodide has run the cell.
+    var outputs = host.querySelectorAll("marimo-island .output");
+    for (var i = 0; i < outputs.length; i++) {
+      if (outputs[i].children.length > 0) return true;
+    }
+    return false;
+  }
+  function settle() {
+    if (!rendered()) return;
+    var status = host.querySelector(".marimo-islands-status");
+    if (status) status.remove();
+    clearInterval(timer);
+  }
+  var timer = setInterval(settle, 300);
+  settle();
+})();
+</script>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="bkHC"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>stage_choice%20%3D%20mo.ui.radio(%0A%20%20%20%20options%3D%5B%22After%20mid-training%22%2C%20%22After%20SFT%22%2C%20%22After%20RLHF%22%5D%2C%0A%20%20%20%20value%3D%22After%20mid-training%22%2C%0A%20%20%20%20label%3D%22Which%20stage%20has%20the%20model%20finished%3F%22%2C%0A%20%20%20%20inline%3DTrue%2C%0A)%0Astage_choice</marimo-cell-code>
+</marimo-island>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="lEQa"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>stage_prompt%20%3D%20%22Summarise%20this%20assay%20protocol%20in%20three%20bullet%20points.%22%0Astage_replies%20%3D%20%7B%0A%20%20%20%20%22After%20mid-training%22%3A%20(%0A%20%20%20%20%20%20%20%20%22Summarise%20this%20assay%20protocol%20in%20three%20bullet%20points.%5Cn%22%0A%20%20%20%20%20%20%20%20%22Summarise%20the%20results%20in%20a%20table.%5Cn%22%0A%20%20%20%20%20%20%20%20%22List%20the%20reagents%20that%20you%20would%20need%20to%20repeat%20the%20assay.%5Cn%22%0A%20%20%20%20%20%20%20%20%22Describe%20the%20controls%20that%20the%20authors%20used...%22%0A%20%20%20%20)%2C%0A%20%20%20%20%22After%20SFT%22%3A%20(%0A%20%20%20%20%20%20%20%20%22-%20Cells%20are%20plated%20and%20treated%20with%20the%20compound%20for%2024%20hours.%5Cn%22%0A%20%20%20%20%20%20%20%20%22-%20Viability%20is%20read%20out%20with%20a%20luminescence%20assay.%5Cn%22%0A%20%20%20%20%20%20%20%20%22-%20Each%20condition%20is%20run%20in%20triplicate%20with%20a%20vehicle%20control.%22%0A%20%20%20%20)%2C%0A%20%20%20%20%22After%20RLHF%22%3A%20(%0A%20%20%20%20%20%20%20%20%22Great%20question!%20Here's%20a%20concise%20summary%20of%20the%20protocol%3A%5Cn%5Cn%22%0A%20%20%20%20%20%20%20%20%22-%20Cells%20are%20plated%20and%20treated%20with%20the%20compound%20for%2024%20hours.%5Cn%22%0A%20%20%20%20%20%20%20%20%22-%20Viability%20is%20read%20out%20with%20a%20luminescence%20assay.%5Cn%22%0A%20%20%20%20%20%20%20%20%22-%20Each%20condition%20is%20run%20in%20triplicate%20with%20a%20vehicle%20control.%5Cn%5Cn%22%0A%20%20%20%20%20%20%20%20%22Let%20me%20know%20if%20you'd%20like%20me%20to%20expand%20on%20any%20of%20these%20steps!%22%0A%20%20%20%20)%2C%0A%7D%0Amo.vstack(%0A%20%20%20%20%5B%0A%20%20%20%20%20%20%20%20mo.md(f%22**Prompt%3A**%20%7Bstage_prompt%7D%22)%2C%0A%20%20%20%20%20%20%20%20mo.md(%22**Response%3A**%22)%2C%0A%20%20%20%20%20%20%20%20mo.plain_text(stage_replies%5Bstage_choice.value%5D)%2C%0A%20%20%20%20%20%20%20%20mo.md(%0A%20%20%20%20%20%20%20%20%20%20%20%20%22*Illustrative%20only%3A%20I%20made%20up%20these%20responses%20to%20show%20the%20kind%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22of%20change%20that%20each%20stage%20makes.%20They%20aren't%20real%20model%20outputs.*%22%0A%20%20%20%20%20%20%20%20)%2C%0A%20%20%20%20%5D%0A)</marimo-cell-code>
+</marimo-island>
+</div>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>I'd guess that its polite tone and its eagerness to please come mostly from RLHF, which rewards responses that people like. For a scientist, that eagerness might show up as a model that agrees too readily with your hypothesis. A prompt can push back on this, for example by asking the model to argue against your interpretation, but the pull towards answers that people like is in the weights, so I'd treat agreement from a model as weak evidence.</p>
+<h2 id="post-training-with-verifiable-rewards">Post-training with verifiable rewards</h2><p>Chris called RLVR the stage that made thinking models and agents possible.</p>
+<p>Every stage so far is prescriptive. We hide the next token, and if the model doesn't produce that exact token, it's wrong and gets updated. RLVR drops that. We give the model a problem whose answer we can check, and we don't tell it how to get there. In Chris's example, the model has to find sequences with a particular property, and we already have labels for which sequences have it. The model is free to think, run analyses, and call tools along the way. At the end, a grader compares its picks to the labels and gives it a score, so if it got three right and five wrong, it might score negative two.</p>
+<p>That score is the only feedback. We run the same problem many times, say a hundred, and maybe the model gets it right five times and wrong ninety-five times. Then, through RL weight update (which is too deep to go into here), we update the weights so that whatever the model did in the five good runs becomes more likely and whatever it did in the bad runs becomes less likely, and we repeat that over and over.</p>
+<p>Two requirements fall out of this setup. First, we need a grader that can tell right from wrong, but we don't need to know the path to the answer. For a maths proof, we can formalise the statement and check the proof automatically, with no person reading it. Second, the model has to succeed at least a small fraction of the time. If it never gets the problem right, there's nothing to reward, and it learns nothing.</p>
+<p>And by the way, an RL task looks a lot like an evaluation: a question plus a way to grade the answer. In practice, the first step towards fixing a weakness is often an evaluation that shows the model failing, and if there's enough data, that evaluation becomes an RL task. The difference is quantity. An evaluation might have ten or twenty really good tasks, while an RL environment needs more than a hundred, because training changes the model, and a handful of examples would overfit it to those few cases.</p>
+<p>RLVR is also how models learn to use tools, since almost every RL environment gives the model some. To teach agents to message each other, for example, trainers can put the model in an environment with one tool that lists the other agents working on the task and another that sends one of them a message. The grader only cares whether the task got done, so more and more of what the model writes in these environments is read by other models instead of by people.</p>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>Its ability to grind through a long problem with tools comes from RLVR, which rewards a checkable answer reached by whatever path works. As the next section describes, a system prompt today can be little more than a list of tools, because a capable model works out the rest from the task. My hunch is that we get the most out of these models when our own setup looks like their training: give the model tools, and give it a way to check its own work, such as a test suite or a set of known labels.</p>
+<h2 id="system-prompts-after-training">System prompts after training</h2><p>Once training is done and a model is in internal testing before release, the system prompt is the only thing left to change. Chris described those changes as driven more by vibes than by science, and I can understand why: a lot of design choices have gone into making a frontier model behave properly (though imperfectly) in a wide variety of situations, and so system prompts can be feel much more like... let's say 'magic'. People read the feedback and adjust the prompt, and these days the adjustments tend to be things like telling the model that its writing is terrible and it should write better, or that it's being lazy and should be more persistent.</p>
+<p>System prompts have also become more general as models have become more capable. Earlier models were bad at following instructions in chat, so the prompt had to do a lot of work to draw out the right persona. Today, a system prompt can be a short note saying that the model is a helpful assistant, plus a list of tools, and the model works out the rest from the task in front of it.</p>
+<h3 id="what-this-means-for-you">What this means for you</h3><p>When a new release feels lazier or chattier than the last one, a system prompt change is one possible reason, separate from anything in the weights. Our own instructions work at the same level as the lab's system prompt: they change how we steer the model, and they never change the weights. So perhaps they're best at the same kinds of fixes that labs use the system prompt for, like writing quality and persistence. They're probably weakest at anything that depends on knowledge or skill that training never put into the weights.</p>
+<h2 id="why-models-from-different-labs-feel-different">Why models from different labs feel different</h2><p>Models from different labs feel different even though they start from similar data. Pre-training and mid-training data are broadly similar across labs, and the biggest data differences are in the RL datasets. Beyond data, frontier labs also differ in the model architecture, their choice of loss function(s), the optimizer that turns gradients into weight updates, and even the order in which the model sees its data. We can think of the architecture as being like a genome and the training choices to an environment: within one training run the wiring is fixed, yet a change to the data or the algorithms can still produce a very different model.</p>
+<h2 id="why-the-frontier-is-jagged">Why the frontier is jagged</h2><p>In the field experiment behind the jagged frontier, consultants who used AI did much better on some tasks and worse on another, even though the tasks looked similarly hard to a person. The training stages gave me a way to think about why. What follows is my own reasoning from what I learned in the session, so treat it as my hunch, backed by my reasons.</p>
+<p>My first reason is that RLVR, the stage that turns a model into a strong problem solver, only works where someone can write a grader. Maths proofs, code that passes tests, and predictions against known labels are easy to check. A good recommendation to a client is much harder to check. If I'm right, models get pushed hard on tasks with checkable answers and much less on tasks without them, even when a person would rate the two as equally difficult. In his book "AI Native", Kai-Fu Lee refers to these verifiable activities as "closed work".</p>
+<p>My second reason is the requirement that the model succeed some of the time. Chris put it this way: a better pre-trained model is what gets you to five per cent on a really hard task, and once you're at five per cent, RL can take you to ninety. Because RL can't start from zero, I'd expect a capability to sit flat until the pre-trained model has a foothold and then shoot up. Two tasks that look alike to me could sit on opposite sides of that foothold, depending on what was in the training data.</p>
+<p>My third reason is that every RL environment is one that people chose to build. Chris said that strong RL environments still need subject matter experts working closely on the questions. The research work where AI helps the most is the work that's easiest to score, like trying new optimisers or loss functions, where the model can be graded on how low it gets the loss on held-out data. Mid-training data also has to compete for limited compute. So effort flows to tasks that are easy to grade and to data that someone made a strong case for, and I'd expect capability to follow the effort.</p>
+<p>Taken together, I think a jagged frontier is what this recipe should produce. Capability rises fastest on tasks that can be checked automatically, that the pre-trained model can already do some of the time, and that someone decided to build an environment for. All three are properties of the training setup, which is why two tasks that feel equally hard to a person can land on opposite sides of the frontier.</p>
+<p>The sketch below shows what that hunch looks like with made-up tasks.</p>
+<div class="marimo-islands-host marimo-islands-part">
+<p class="marimo-islands-status">Loading the interactive widget. It runs Python in your browser, so the first one can take a little while...</p>
+<script>
+(function () {
+  var script = document.currentScript;
+  var host = script && script.closest(".marimo-islands-host");
+  if (!host) return;
+  function rendered() {
+    // The islands runtime swaps each stub's <marimo-cell-output> for a
+    // rendered ".output" block once Pyodide has run the cell.
+    var outputs = host.querySelectorAll("marimo-island .output");
+    for (var i = 0; i < outputs.length; i++) {
+      if (outputs[i].children.length > 0) return true;
+    }
+    return false;
+  }
+  function settle() {
+    if (!rendered()) return;
+    var status = host.querySelector(".marimo-islands-status");
+    if (status) status.remove();
+    clearInterval(timer);
+  }
+  var timer = setInterval(settle, 300);
+  settle();
+})();
+</script>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="SFPL"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>rl_effort%20%3D%20mo.ui.slider(%0A%20%20%20%20start%3D0.0%2C%0A%20%20%20%20stop%3D1.0%2C%0A%20%20%20%20step%3D0.1%2C%0A%20%20%20%20value%3D0.6%2C%0A%20%20%20%20label%3D%22Training%20effort%20on%20checkable%20tasks%22%2C%0A%20%20%20%20show_value%3DTrue%2C%0A)%0Arl_effort</marimo-cell-code>
+</marimo-island>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="BYtC"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>def%20make_toy_tasks(count%2C%20seed)%3A%0A%20%20%20%20%22%22%22Make%20up%20tasks%20with%20a%20difficulty%20and%20a%20flag%20for%20whether%20a%20grader%20exists.%22%22%22%0A%20%20%20%20generator%20%3D%20np.random.default_rng(seed)%0A%20%20%20%20difficulty%20%3D%20generator.uniform(0%2C%201%2C%20count)%0A%20%20%20%20checkable%20%3D%20generator.uniform(0%2C%201%2C%20count)%20%3C%200.5%0A%20%20%20%20noise%20%3D%20generator.normal(0%2C%200.06%2C%20count)%0A%20%20%20%20return%20difficulty%2C%20checkable%2C%20noise%0A%0Adef%20toy_success(difficulty%2C%20checkable%2C%20noise%2C%20effort)%3A%0A%20%20%20%20%22%22%22Success%20falls%20with%20difficulty%3B%20checkable%20tasks%20get%20a%20boost%20from%20training%20effort.%22%22%22%0A%20%20%20%20base%20%3D%200.85%20-%200.7%20*%20difficulty%0A%20%20%20%20boost%20%3D%20effort%20*%200.45%20*%20checkable%20*%20(base%20%3E%200.2)%0A%20%20%20%20return%20np.clip(base%20%2B%20boost%20%2B%20noise%2C%200%2C%201)%0A%0Atask_difficulty%2C%20task_checkable%2C%20task_noise%20%3D%20make_toy_tasks(60%2C%2011)%0Atask_success%20%3D%20toy_success(task_difficulty%2C%20task_checkable%2C%20task_noise%2C%20rl_effort.value)%0A%0Afrontier_figure%20%3D%20go.Figure()%0Afor%20flag%2C%20name%2C%20colour%20in%20%5B(True%2C%20%22A%20grader%20exists%22%2C%20%22%2354a24b%22)%2C%20(False%2C%20%22Hard%20to%20grade%22%2C%20%22%23b279a2%22)%5D%3A%0A%20%20%20%20mask%20%3D%20task_checkable%20%3D%3D%20flag%0A%20%20%20%20frontier_figure.add_trace(%0A%20%20%20%20%20%20%20%20go.Scatter(%0A%20%20%20%20%20%20%20%20%20%20%20%20x%3Dtask_difficulty%5Bmask%5D%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20y%3Dtask_success%5Bmask%5D%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20mode%3D%22markers%22%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20name%3Dname%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20marker%3Ddict(size%3D9%2C%20color%3Dcolour)%2C%0A%20%20%20%20%20%20%20%20%20%20%20%20hovertemplate%3D%22Difficulty%20%25%7Bx%3A.2f%7D%2C%20success%20%25%7By%3A.0%25%7D%3Cextra%3E%3C%2Fextra%3E%22%2C%0A%20%20%20%20%20%20%20%20)%0A%20%20%20%20)%0Afrontier_figure.update_layout(%0A%20%20%20%20title%3D%22Made-up%20tasks%22%2C%0A%20%20%20%20xaxis_title%3D%22How%20hard%20the%20task%20feels%20to%20a%20person%22%2C%0A%20%20%20%20yaxis_title%3D%22Model%20success%22%2C%0A%20%20%20%20yaxis_tickformat%3D%22.0%25%22%2C%0A%20%20%20%20yaxis_range%3D%5B-0.02%2C%201.02%5D%2C%0A%20%20%20%20height%3D340%2C%0A%20%20%20%20legend%3Ddict(orientation%3D%22h%22%2C%20y%3D-0.25)%2C%0A%20%20%20%20margin%3Ddict(l%3D50%2C%20r%3D20%2C%20t%3D50%2C%20b%3D40)%2C%0A)%0Amo.vstack(%0A%20%20%20%20%5B%0A%20%20%20%20%20%20%20%20frontier_figure%2C%0A%20%20%20%20%20%20%20%20mo.md(%0A%20%20%20%20%20%20%20%20%20%20%20%20%22*Illustrative%20only%3A%20these%20tasks%20are%20made%20up%20to%20sketch%20my%20hunch%2C%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22not%20measured.%20At%20the%20same%20difficulty%2C%20tasks%20with%20a%20grader%20end%20up%20%22%0A%20%20%20%20%20%20%20%20%20%20%20%20%22higher%2C%20which%20gives%20the%20edge%20its%20jagged%20shape.*%22%0A%20%20%20%20%20%20%20%20)%2C%0A%20%20%20%20%5D%0A)</marimo-cell-code>
+</marimo-island>
+</div>
+<h2 id="prompting-fine-tuning-or-asking-the-vendor">Prompting, fine-tuning, or asking the vendor</h2><p>When I wonder whether a model will be good at something, I can now ask three questions based on these stages. Was there a lot of this kind of material in the data that the model learned from? Could someone check the answer automatically? Has anyone had a reason to build a training environment for it? If the answers are yes, I'd expect the model to be strong. If they're no, I'd expect it to be shakier, however easy the task looks, and I'd check its work more carefully.</p>
+<p>Prompting is probably enough when the model already gets the task right some of the time and the problem is format, tone, persistence, or missing context. Those are the same problems that labs fix with the system prompt, and missing context is something we can paste in.</p>
+<p>Training your own model only seems worth it to me when the requirements for RLVR are in place. You need a grader that can tell a right answer from a wrong one, more than a hundred tasks so that training doesn't overfit to a few examples, and a model that already succeeds on the task at least occasionally. The first step towards fixing a weakness is to build an evaluation that shows the model failing. If the model never succeeds, more post-training won't help, and the fix probably needs data at the mid-training level, which might be out of reach for most teams. There's also a cost that I think is easy to miss. Every new model architecture gets pre-trained from scratch, so a model that you fine-tuned on top of today's release might not carry forward when a better one comes out, and you might find yourself redoing the work for each release.</p>
+<p>So, when a vendor says "we fine-tuned it on biology", these are the questions I'd ask, based on the stages above:</p>
+<ul>
+<li>Which stage did you change? Continued training on unlabelled papers or sequences is a different thing from instruction examples, and both are different from reinforcement learning against a grader.</li>
+<li>If you used reinforcement learning, what did the grader check, how many tasks did you train on, and how often did the base model succeed before training?</li>
+<li>How did you evaluate the result, and were the evaluation tasks held out from training?</li>
+<li>How did you check that the model didn't get worse at everything else?</li>
+<li>What happens to your model when the underlying base model gets a new release?</li>
+</ul>
+<p>Many thanks to Chris for walking us through all of this and for answering our multitude of questions!</p>
+<div class="marimo-islands-runtime">
+<script type="module" src="/static/marimo-islands/0.25.2/main.js"></script>
+<link
+    href="/static/marimo-islands/0.25.2/style.css"
+    rel="stylesheet"
+
+    crossorigin="anonymous"
+/>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500;700&amp;family=Lora&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet" />
+<link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/katex@0.18.5/dist/katex.min.css"
+    integrity="sha384-2dNi/m6JtSiviznrOIZ5fTiZ5As0In2QwkuXSgoqcQtCNplvJAbt+jveeN+8en73"
+    crossorigin="anonymous"
+/>
+<marimo-filename hidden></marimo-filename>
+<marimo-island
+    data-app-id="main"
+    data-cell-id="Hbol"
+    data-reactive="true"
+>
+    <marimo-cell-output>
+    </marimo-cell-output>
+    <marimo-cell-code hidden>import%20marimo%20as%20mo%0Aimport%20numpy%20as%20np%0Aimport%20plotly.graph_objects%20as%20go</marimo-cell-code>
+</marimo-island>
+<script type="application/vnd.marimo.islands+json">{"appId": "main", "cells": [{"cellId": "Hbol", "code": "import marimo as mo\nimport numpy as np\nimport plotly.graph_objects as go", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "MJUe", "code": "temperature = mo.ui.slider(\n    start=0.1,\n    stop=2.0,\n    step=0.1,\n    value=1.0,\n    label=\"Temperature\",\n    show_value=True,\n)\nresample = mo.ui.button(label=\"Sample ten more tokens\", value=0, on_click=lambda count: count + 1)\nmo.hstack([temperature, resample], justify=\"start\", gap=2, wrap=True)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "vblA", "code": "def next_token_probabilities(logits, temp):\n    \"\"\"Turn made-up scores into probabilities at a given temperature.\"\"\"\n    scaled = np.asarray(logits) / temp\n    weights = np.exp(scaled - scaled.max())\n    return weights / weights.sum()\n\ndef sample_tokens(tokens, probs, count, seed):\n    \"\"\"Draw tokens at random, in proportion to their probabilities.\"\"\"\n    generator = np.random.default_rng(seed)\n    return list(generator.choice(tokens, size=count, p=probs))\n\ncandidate_tokens = [\"mat\", \"floor\", \"sofa\", \"rug\", \"roof\", \"keyboard\", \"moon\"]\ncandidate_scores = [3.0, 2.2, 1.8, 1.5, 0.6, 0.2, -1.5]\ntoken_probs = next_token_probabilities(candidate_scores, temperature.value)\nsampled = sample_tokens(candidate_tokens, token_probs, 10, 2026 + resample.value)\n\ntoken_figure = go.Figure(\n    go.Bar(\n        x=candidate_tokens,\n        y=token_probs,\n        marker_color=\"#4c78a8\",\n        hovertemplate=\"%{x}: %{y:.1%}\u003Cextra\u003E\u003C/extra\u003E\",\n    )\n)\ntoken_figure.update_layout(\n    title='Next token after \"The cat sat on the\"',\n    yaxis_title=\"Probability\",\n    yaxis_tickformat=\".0%\",\n    yaxis_range=[0, 1],\n    height=320,\n    margin=dict(l=50, r=20, t=50, b=40),\n)\nmo.vstack(\n    [\n        token_figure,\n        mo.md(\"**Ten sampled tokens:** \" + \", \".join(sampled)),\n        mo.md(\n            \"*Illustrative only: the scores are made up, and a real model \"\n            \"chooses among tens of thousands of tokens.*\"\n        ),\n    ]\n)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "bkHC", "code": "stage_choice = mo.ui.radio(\n    options=[\"After mid-training\", \"After SFT\", \"After RLHF\"],\n    value=\"After mid-training\",\n    label=\"Which stage has the model finished?\",\n    inline=True,\n)\nstage_choice", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "lEQa", "code": "stage_prompt = \"Summarise this assay protocol in three bullet points.\"\nstage_replies = {\n    \"After mid-training\": (\n        \"Summarise this assay protocol in three bullet points.\\n\"\n        \"Summarise the results in a table.\\n\"\n        \"List the reagents that you would need to repeat the assay.\\n\"\n        \"Describe the controls that the authors used...\"\n    ),\n    \"After SFT\": (\n        \"- Cells are plated and treated with the compound for 24 hours.\\n\"\n        \"- Viability is read out with a luminescence assay.\\n\"\n        \"- Each condition is run in triplicate with a vehicle control.\"\n    ),\n    \"After RLHF\": (\n        \"Great question! Here's a concise summary of the protocol:\\n\\n\"\n        \"- Cells are plated and treated with the compound for 24 hours.\\n\"\n        \"- Viability is read out with a luminescence assay.\\n\"\n        \"- Each condition is run in triplicate with a vehicle control.\\n\\n\"\n        \"Let me know if you'd like me to expand on any of these steps!\"\n    ),\n}\nmo.vstack(\n    [\n        mo.md(f\"**Prompt:** {stage_prompt}\"),\n        mo.md(\"**Response:**\"),\n        mo.plain_text(stage_replies[stage_choice.value]),\n        mo.md(\n            \"*Illustrative only: I made up these responses to show the kind \"\n            \"of change that each stage makes. They aren't real model outputs.*\"\n        ),\n    ]\n)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "PKri", "code": "start_rate = mo.ui.slider(\n    start=0.0,\n    stop=20.0,\n    step=0.5,\n    value=5.0,\n    label=\"Starting success rate (%)\",\n    show_value=True,\n)\nrollouts = mo.ui.slider(\n    start=10,\n    stop=200,\n    step=10,\n    value=100,\n    label=\"Attempts per problem\",\n    show_value=True,\n)\nmo.vstack([start_rate, rollouts])", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "Xref", "code": "def simulate_rlvr(rate, attempts, rounds, seed):\n    \"\"\"Toy RLVR loop: the success rate only moves when some attempts succeed.\"\"\"\n    generator = np.random.default_rng(seed)\n    history = [rate]\n    current = rate\n    for round_number in range(rounds):\n        successes = generator.binomial(attempts, current)\n        observed = successes / attempts\n        current = min(1.0, current + 2.0 * observed * (1.0 - current))\n        history.append(current)\n    return history\n\nsuccess_history = simulate_rlvr(start_rate.value / 100, rollouts.value, 20, 7)\nno_signal_chance = (1 - start_rate.value / 100) ** rollouts.value\n\nrlvr_figure = go.Figure(\n    go.Scatter(\n        x=list(range(len(success_history))),\n        y=success_history,\n        mode=\"lines+markers\",\n        line_color=\"#e45756\",\n        hovertemplate=\"Round %{x}: %{y:.0%}\u003Cextra\u003E\u003C/extra\u003E\",\n    )\n)\nrlvr_figure.update_layout(\n    title=\"Toy training run\",\n    xaxis_title=\"Round of training\",\n    yaxis_title=\"Success rate\",\n    yaxis_tickformat=\".0%\",\n    yaxis_range=[-0.02, 1.02],\n    height=320,\n    margin=dict(l=50, r=20, t=50, b=40),\n)\nmo.vstack(\n    [\n        rlvr_figure,\n        mo.md(\n            f\"At the starting success rate, the chance that a round of \"\n            f\"{rollouts.value} attempts has no successes at all, \"\n            f\"and so nothing to reward, is **{no_signal_chance:.0%}**.\"\n        ),\n        mo.md(\n            \"*Illustrative only: a cartoon of the idea, where each round \"\n            \"nudges the success rate up in proportion to how often the \"\n            \"model succeeded. Real training is far more involved.*\"\n        ),\n    ]\n)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "SFPL", "code": "rl_effort = mo.ui.slider(\n    start=0.0,\n    stop=1.0,\n    step=0.1,\n    value=0.6,\n    label=\"Training effort on checkable tasks\",\n    show_value=True,\n)\nrl_effort", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "BYtC", "code": "def make_toy_tasks(count, seed):\n    \"\"\"Make up tasks with a difficulty and a flag for whether a grader exists.\"\"\"\n    generator = np.random.default_rng(seed)\n    difficulty = generator.uniform(0, 1, count)\n    checkable = generator.uniform(0, 1, count) \u003C 0.5\n    noise = generator.normal(0, 0.06, count)\n    return difficulty, checkable, noise\n\ndef toy_success(difficulty, checkable, noise, effort):\n    \"\"\"Success falls with difficulty; checkable tasks get a boost from training effort.\"\"\"\n    base = 0.85 - 0.7 * difficulty\n    boost = effort * 0.45 * checkable * (base \u003E 0.2)\n    return np.clip(base + boost + noise, 0, 1)\n\ntask_difficulty, task_checkable, task_noise = make_toy_tasks(60, 11)\ntask_success = toy_success(task_difficulty, task_checkable, task_noise, rl_effort.value)\n\nfrontier_figure = go.Figure()\nfor flag, name, colour in [(True, \"A grader exists\", \"#54a24b\"), (False, \"Hard to grade\", \"#b279a2\")]:\n    mask = task_checkable == flag\n    frontier_figure.add_trace(\n        go.Scatter(\n            x=task_difficulty[mask],\n            y=task_success[mask],\n            mode=\"markers\",\n            name=name,\n            marker=dict(size=9, color=colour),\n            hovertemplate=\"Difficulty %{x:.2f}, success %{y:.0%}\u003Cextra\u003E\u003C/extra\u003E\",\n        )\n    )\nfrontier_figure.update_layout(\n    title=\"Made-up tasks\",\n    xaxis_title=\"How hard the task feels to a person\",\n    yaxis_title=\"Model success\",\n    yaxis_tickformat=\".0%\",\n    yaxis_range=[-0.02, 1.02],\n    height=340,\n    legend=dict(orientation=\"h\", y=-0.25),\n    margin=dict(l=50, r=20, t=50, b=40),\n)\nmo.vstack(\n    [\n        frontier_figure,\n        mo.md(\n            \"*Illustrative only: these tasks are made up to sketch my hunch, \"\n            \"not measured. At the same difficulty, tasks with a grader end up \"\n            \"higher, which gives the edge its jagged shape.*\"\n        ),\n    ]\n)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "RGSE", "code": "scaling_scenario = mo.ui.radio(\n    options=[\"Gap holds across scales\", \"Gap shrinks as scale grows\"],\n    value=\"Gap holds across scales\",\n    label=\"What the new architecture does:\",\n    inline=True,\n)\nlargest_scale = mo.ui.slider(\n    start=9.0,\n    stop=13.0,\n    step=0.5,\n    value=11.0,\n    label=\"Largest training set shown (log10 tokens)\",\n    show_value=True,\n)\nmo.vstack([scaling_scenario, largest_scale])", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}, {"cellId": "Kclp", "code": "def baseline_loss(tokens):\n    \"\"\"Made-up power law for the old architecture: loss = E + A / D^alpha.\"\"\"\n    return 1.5 + 40.0 / tokens**0.12\n\ndef new_architecture_loss(tokens, scenario):\n    \"\"\"Made-up power law for the new architecture, depending on the scenario.\"\"\"\n    if scenario == \"Gap holds across scales\":\n        return 1.38 + 34.0 / tokens**0.12\n    return baseline_loss(tokens) - 0.35 * (1e8 / tokens) ** 0.1\n\nsmallest_tokens = 1e7\nlargest_tokens = 10 ** largest_scale.value\nscaling_tokens = np.logspace(7, largest_scale.value, 300)\nbaseline_ppl = np.exp(baseline_loss(scaling_tokens))\nnew_ppl = np.exp(new_architecture_loss(scaling_tokens, scaling_scenario.value))\n\nscaling_figure = go.Figure()\nscaling_figure.add_trace(\n    go.Scatter(\n        x=scaling_tokens,\n        y=baseline_ppl,\n        mode=\"lines\",\n        name=\"Baseline architecture\",\n        line=dict(color=\"#4c78a8\", width=3),\n        hovertemplate=\"%{x:.2g} tokens: perplexity %{y:.1f}\u003Cextra\u003E\u003C/extra\u003E\",\n    )\n)\nscaling_figure.add_trace(\n    go.Scatter(\n        x=scaling_tokens,\n        y=new_ppl,\n        mode=\"lines\",\n        name=\"New architecture\",\n        line=dict(color=\"#e45756\", width=3),\n        hovertemplate=\"%{x:.2g} tokens: perplexity %{y:.1f}\u003Cextra\u003E\u003C/extra\u003E\",\n    )\n)\nfor guide in [1e8, 1e9, 1e10, 1e11, 1e12]:\n    if not smallest_tokens * 1.5 \u003C= guide \u003C= largest_tokens / 1.5:\n        continue\n    top = float(np.exp(baseline_loss(guide)))\n    bottom = float(np.exp(new_architecture_loss(guide, scaling_scenario.value)))\n    scaling_figure.add_trace(\n        go.Scatter(\n            x=[guide, guide],\n            y=[bottom, top],\n            mode=\"lines\",\n            line=dict(color=\"#555555\", width=1.5, dash=\"dot\"),\n            showlegend=False,\n            hoverinfo=\"skip\",\n        )\n    )\n    scaling_figure.add_annotation(\n        x=np.log10(guide),\n        y=np.log10(np.sqrt(top * bottom)),\n        text=f\"\u2212{(top - bottom) / top:.0%}\",\n        showarrow=False,\n        xanchor=\"left\",\n        xshift=4,\n        font=dict(size=11, color=\"#333333\"),\n        bgcolor=\"rgba(255,255,255,0.75)\",\n    )\nscaling_figure.add_annotation(\n    x=0.98,\n    y=0.98,\n    xref=\"paper\",\n    yref=\"paper\",\n    text=\"Dotted lines compare the two\u003Cbr\u003Ecurves at the same training set size\",\n    showarrow=False,\n    align=\"right\",\n    xanchor=\"right\",\n    yanchor=\"top\",\n    font=dict(size=11, color=\"#555555\"),\n)\nscaling_figure.update_layout(\n    title=\"Made-up scaling laws\",\n    xaxis=dict(\n        title=\"Training tokens (training set size)\",\n        type=\"log\",\n        range=[7, largest_scale.value],\n    ),\n    yaxis=dict(title=\"Validation perplexity (held-out data)\", type=\"log\"),\n    height=420,\n    legend=dict(orientation=\"h\", y=-0.25),\n    margin=dict(l=60, r=20, t=50, b=40),\n)\nif scaling_scenario.value == \"Gap holds across scales\":\n    scaling_note = (\n        \"The new curve sits lower at every training set size shown, \"\n        \"so the gain holds as the models and data grow.\"\n    )\nelse:\n    scaling_note = (\n        \"The new curve starts lower, but the gap shrinks as the training set grows, \"\n        \"so the gain probably only helps at small scale.\"\n    )\nmo.vstack(\n    [\n        scaling_figure,\n        mo.md(scaling_note),\n        mo.md(\n            \"*Illustrative only: made-up curves, drawn from a power law of the \"\n            \"form loss = E + A / D^alpha, with perplexity = exp(loss). They are \"\n            \"not measured results.*\"\n        ),\n    ]\n)", "displayCode": false, "displayOutput": true, "outputHtml": "", "outputMimetype": "text/plain", "reactive": true}], "dependencies": ["marimo", "numpy", "plotly"], "schemaVersion": 1}</script>
+</div>
+
+    </span>
+
+    
+    
+    
+    
+    
+
+    <hr>
+
+    <i>Cite this blog post:</i>
+    <div class="hll" style="position: relative;">
+    <button class="copy-button" onclick="copyCitation()" title="Copy citation">
+      <span class="copy-icon">📋</span>
+    </button>
+    <pre>
+<span id="citation-text"><span><span style="color: darkblue; font-weight: bold">@article</span>{
+    <span style="color: black; font-weight: bold">ericmjl-2026-so-how-exactly-are-llms-trained</span>,
+    <span style="color: green; font-weight:bold">author</span> = <span style="color: maroon">{Eric J. Ma}</span>,
+    <span style="color: green; font-weight:bold">title</span> = <span style="color: maroon">{So how exactly are LLMs trained?}</span>,
+    <span style="color: green; font-weight:bold">year</span> = <span style="color: maroon">{2026}</span>,
+    <span style="color: green; font-weight:bold">month</span> = <span style="color: maroon">{12}</span>,
+    <span style="color: green; font-weight:bold">day</span> = <span style="color: maroon">{15}</span>,
+    <span style="color: green; font-weight:bold">howpublished</span> = <span style="color: maroon">{\url{https://ericmjl.github.io}}</span>,
+    <span style="color: green; font-weight:bold">journal</span> = <span style="color: maroon">{Eric J. Ma's Blog}</span>,
+    <span style="color: green; font-weight:bold">url</span> = <span style="color: maroon">{https://ericmjl.github.io/blog/2026/12/15/so-how-exactly-are-llms-trained}</span>,
+}
+  </span></pre>
+    </div>
+
+    <script>
+    function copyCitation() {
+      const citationElement = document.getElementById('citation-text');
+      const text = citationElement.textContent;
+
+      // Create a temporary textarea element
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+
+      // Select and copy the text
+      textarea.select();
+      document.execCommand('copy');
+
+      // Remove the temporary textarea
+      document.body.removeChild(textarea);
+
+      // Visual feedback
+      const button = document.querySelector('.copy-button');
+      const originalText = button.innerHTML;
+      button.innerHTML = '<span class="copy-icon">✓</span>';
+      button.style.backgroundColor = '#4CAF50';
+
+      // Reset button after 2 seconds
+      setTimeout(() => {
+        button.innerHTML = originalText;
+        button.style.backgroundColor = '';
+      }, 2000);
+    }
+    </script>
+
+    <style>
+    .copy-button {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background-color: transparent;
+      color: #666;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      z-index: 1;
+    }
+
+    .copy-button:hover {
+      background-color: rgba(0, 0, 0, 0.1);
+      color: #333;
+    }
+
+    .copy-icon {
+      font-size: 14px;
+    }
+    </style>
+    <hr>
+    <p>
+      <i>I send out a newsletter with tips and tools
+        for data scientists. Come check it out at
+        <a href="https://dspn.substack.com">Substack</a>.</i>
+    </p>
+    <p class="blog-todo-comment"># TODO(eric): learn how to
+        <a href="https://learn-anything.nonlinearlabs.ai/">learn anything</a>.
+        feb 2027.</p>
+    <p>
+      <i><span>If you would like to sponsor the coffee that goes into making my posts,
+        please consider </span>
+        <a href="https://github.com/sponsors/ericmjl">GitHub Sponsors</a>!</i>
+    </p>
+
+  </div>
+  <div class="giscus" id="giscus-container"></div>
+  <script>
+    // Determine theme from localStorage or fallback to light
+    var theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+    var giscusScript = document.createElement('script');
+    giscusScript.src = 'https://giscus.app/client.js';
+    giscusScript.setAttribute('data-repo', 'ericmjl/website');
+    giscusScript.setAttribute('data-repo-id', 'MDEwOlJlcG9zaXRvcnk2MDIzMzAxNg==');
+    giscusScript.setAttribute('data-category', 'Comments');
+    giscusScript.setAttribute('data-category-id', 'DIC_kwDOA5cVOM4Crqx4');
+    giscusScript.setAttribute('data-mapping', 'pathname');
+    giscusScript.setAttribute('data-strict', '1');
+    giscusScript.setAttribute('data-reactions-enabled', '1');
+    giscusScript.setAttribute('data-emit-metadata', '0');
+    giscusScript.setAttribute('data-input-position', 'top');
+    giscusScript.setAttribute('data-theme', theme);
+    giscusScript.setAttribute('data-lang', 'en');
+    giscusScript.crossOrigin = 'anonymous';
+    giscusScript.async = true;
+    document.getElementById('giscus-container').appendChild(giscusScript);
+  </script>
+</div>
+
+
+
+        </div>
+
+        <!-- Bottom Navigation (external links) -->
+        <div class="terminal-nav nav-footer">
+            <div class="nav-bar">
+                <button type="button" class="nav-toggle" aria-expanded="false"
+                        aria-controls="nav-menu-footer" aria-label="Toggle footer links">
+                    <span class="command-prompt" aria-hidden="true">$</span>
+                    <span class="nav-toggle-label">links</span>
+                    <span class="command-caret" aria-hidden="true"></span>
+                </button>
+            </div>
+            <nav class="terminal-menu">
+                <div class="menu-collapse" id="nav-menu-footer">
+                    <ul>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="https://ericmjl.github.io/resume" rel="">
+                                Resume</a>
+                        </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="https://www.linkedin.com/in/ericmjl" rel="">
+                                LinkedIn</a>
+                        </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="http://github.com/ericmjl" rel="">
+                                GitHub</a>
+                        </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="https://shortmail.nonlinearlabs.ai/send/ericmjl" rel="">
+                                Contact Me</a>
+                        </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="https://ericmjl.github.io/blog.xml" rel="">
+                                Blog RSS</a>
+                        </li>
+                        
+                    </ul>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Retreat prompt: persistent, understated callout (issue #311).
+             Sits after the footer link list; remove after 2027-02-20. -->
+        
+<!-- RETREAT-CALLOUT: remove after the retreat ends 2027-02-20; see templates/macros/retreat.html -->
+<a class="retreat-prompt"
+   href="https://learn-anything.nonlinearlabs.ai/"
+   aria-label="Learn Anything with AI: a five-day, in-person retreat co-taught with Daniel Chen, February 14-20, 2027">
+    <span class="retreat-command">
+        <span class="command-prompt" aria-hidden="true">$</span>
+        <span class="retreat-command-text">learn anything --with ai --feb 2027</span>
+        <span class="command-caret" aria-hidden="true"></span>
+    </span>
+    <span class="retreat-output">
+        <span class="retreat-output-inner">
+            <span class="retreat-output-line">&rarr; 5 days &middot; in person &middot; a small cohort</span>
+            <span class="retreat-output-line">&rarr; feb 14-20, 2027 &middot; learn-anything.nonlinearlabs.ai</span>
+        </span>
+    </span>
+</a>
+<script>
+(function () {
+  var prompt = document.querySelector('.retreat-prompt');
+  if (!prompt) return;
+
+  // The element's performance is observable from day one.
+  prompt.addEventListener('click', function () {
+    if (window.posthog) posthog.capture('retreat_prompt_click');
+  });
+
+  // Reduced motion: no typing, static caret (CSS handles the rest).
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var textEl = prompt.querySelector('.retreat-command-text');
+  var full = textEl.textContent;
+  var typed = false;
+
+  function type() {
+    if (typed) return;
+    typed = true;
+    prompt.classList.add('is-typing');
+    var i = 0;
+    var timer = setInterval(function () {
+      i += 1;
+      textEl.textContent = full.slice(0, i);
+      if (i >= full.length) {
+        clearInterval(timer);
+        prompt.classList.remove('is-typing');
+      }
+    }, 28);
+  }
+
+  if (!('IntersectionObserver' in window)) { type(); return; }
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        observer.disconnect();
+        type();
+      }
+    });
+  }, { threshold: 0.5 });
+  observer.observe(prompt);
+})();
+</script>
+
+
+    </div>
+
+    <script>
+        // Theme toggle functionality
+        function setGiscusTheme(theme) {
+            const iframe = document.querySelector('iframe.giscus-frame');
+            if (!iframe) return;
+            iframe.contentWindow.postMessage(
+                {
+                    giscus: {
+                        setConfig: {
+                            theme: theme
+                        }
+                    }
+                },
+                'https://giscus.app'
+            );
+        }
+
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.querySelector('.theme-toggle');
+
+            if (body.classList.contains('dark-mode')) {
+                body.classList.remove('dark-mode');
+                themeToggle.textContent = '🌙';
+                localStorage.setItem('theme', 'light');
+                setGiscusTheme('light');
+            } else {
+                body.classList.add('dark-mode');
+                themeToggle.textContent = '☀️';
+                localStorage.setItem('theme', 'dark');
+                setGiscusTheme('dark');
+            }
+        }
+
+        // Check for saved theme preference
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('theme');
+            const themeToggle = document.querySelector('.theme-toggle');
+
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+                themeToggle.textContent = '☀️';
+                setTimeout(() => setGiscusTheme('dark'), 500);
+            } else {
+                setTimeout(() => setGiscusTheme('light'), 500);
+            }
+        });
+    </script>
+
+    <!-- Collapsing mobile navigation: the toggles render only below 900px
+         and only when JS is present (html.js); without JS both menus stay
+         expanded, exactly as they were before. -->
+    <script>
+        (function () {
+            var mq = window.matchMedia('(max-width: 900px)');
+            var toggles = Array.prototype.slice.call(document.querySelectorAll('.nav-toggle'));
+
+            function panelFor(toggle) {
+                return document.getElementById(toggle.getAttribute('aria-controls'));
+            }
+
+            function setOpen(toggle, open) {
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                panelFor(toggle).classList.toggle('is-open', open);
+            }
+
+            toggles.forEach(function (toggle) {
+                toggle.addEventListener('click', function () {
+                    setOpen(toggle, toggle.getAttribute('aria-expanded') !== 'true');
+                });
+                // Navigating or opening search should not leave the panel open behind it.
+                panelFor(toggle).addEventListener('click', function (e) {
+                    if (e.target.closest('a')) setOpen(toggle, false);
+                });
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                toggles.forEach(function (toggle) {
+                    if (toggle.getAttribute('aria-expanded') === 'true') {
+                        setOpen(toggle, false);
+                        toggle.focus();
+                    }
+                });
+            });
+
+            // Leaving the mobile breakpoint restores the resting (closed) state.
+            if (mq.addEventListener) {
+                mq.addEventListener('change', function (e) {
+                    if (!e.matches) toggles.forEach(function (t) { setOpen(t, false); });
+                });
+            }
+        })();
+    </script>
+
+    <!-- Search functionality -->
+    <script src="https://unpkg.com/lunr/lunr.js"></script>
+    <script src="/static/js/search.js"></script>
+</body>
